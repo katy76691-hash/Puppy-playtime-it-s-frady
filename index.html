@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Poppy Playtime - Cinematic Scene</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050609;color:#fff;font-family:Arial,sans-serif}
+#game{position:fixed;inset:0;background:radial-gradient(ellipse at center,#25252a 0%,#090a0f 70%)}
+canvas{width:100%;height:100%;display:block}
+#menu{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:linear-gradient(#050609bb,#050609ee);text-align:center;padding:24px}
+h1{font-size:clamp(27px,7vw,48px);letter-spacing:2px;margin:0;text-shadow:0 0 18px #e33}
+p{font-size:15px;line-height:1.7;color:#d1d1d1;max-width:440px;margin:0}
+button{border:2px solid #f5d6a4;background:#a32323;color:white;font-size:22px;font-weight:bold;padding:13px 54px;border-radius:8px;box-shadow:0 0 25px #a3232377;cursor:pointer}
+#hint{position:absolute;bottom:15px;left:0;right:0;text-align:center;color:#aaa;font-size:12px;pointer-events:none}
+#caption{position:absolute;top:8%;left:5%;right:5%;text-align:center;font-size:clamp(15px,4vw,22px);text-shadow:0 2px 6px #000;opacity:0;transition:opacity .5s;pointer-events:none}
+#fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="game">
+<canvas id="c"></canvas>
+<div id="caption"></div><div id="fade"></div>
+<div id="menu"><h1>POPPY PLAYTIME</h1><p>مشهد سينمائي تجريبي من منظور اللاعب. اضغط PLAY لمشاهدة المشهد؛ الكاميرا والشخصيات تتحرك تلقائيًا.</p><button id="play">PLAY</button><p style="font-size:12px;color:#999">Fan-made cinematic prototype</p></div>
+<div id="hint">مشاهدة فقط • لا توجد أزرار تحكم أثناء المشهد</div>
+</div>
+<script>
+const canvas=document.getElementById('c'),ctx=canvas.getContext('2d');
+const menu=document.getElementById('menu'),caption=document.getElementById('caption'),fade=document.getElementById('fade');
+let W=0,H=0,dpr=1,start=0,playing=false,raf=0;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+function ellipse(x,y,rx,ry,c){ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill()}
+function line(x1,y1,x2,y2,c,w=3){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
+function bg(t,mode=0){
+ let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#151820');g.addColorStop(.58,'#303039');g.addColorStop(1,'#090a0d');rect(0,0,W,H,g);
+ // factory windows and beams
+ for(let i=0;i<7;i++){let x=(i*W/6+W*.04)%W;rect(x,H*.12,W*.025,H*.23,'#b9a36a22');}
+ for(let i=0;i<5;i++){let x=i*W/4+W*.05;line(x,0,x+W*.04,H*.72,'#b5a16a18',Math.max(3,W*.008))}
+ // floor perspective
+ ctx.strokeStyle='#77716a55';ctx.lineWidth=1;
+ for(let i=0;i<9;i++){ctx.beginPath();ctx.moveTo(W*.5,H*.61);ctx.lineTo(i*W/8,H);ctx.stroke()}
+ for(let i=0;i<5;i++){let y=H*(.67+i*.08);line(0,y,W,y,'#77716a33',1)}
+}
+function dogday(x,y,s,hang,t){
+ ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+ // hanging rope
+ if(hang){line(0,-150,0,-88,'#9b8b68',4);line(-28,-148,-28,-110,'#9b8b68',2)}
+ // legs and arms
+ line(-19,15,-42,70,'#e7a64d',13);line(19,15,43,70,'#e7a64d',13);
+ line(-35,-35,-78,-8,'#e7a64d',12);line(35,-35,78,-8,'#e7a64d',12);
+ // body
+ ellipse(0,-15,43,58,'#e8a94e');ellipse(0,-20,32,45,'#f2bd66');
+ // head
+ ellipse(0,-92,54,49,'#e8a94e');ellipse(-37,-130,15,30,'#d58b37');ellipse(37,-130,15,30,'#d58b37');
+ // muzzle / eyes
+ ellipse(-19,-99,8,11,'#fff');ellipse(19,-99,8,11,'#fff');ellipse(-17,-98,3,6,'#25232a');ellipse(21,-98,3,6,'#25232a');
+ ellipse(0,-79,19,12,'#f6d39a');ellipse(0,-83,7,5,'#4b3030');
+ line(-12,-63,12,-63,'#653b30',2);
+ // collar
+ rect(-35,-45,70,9,'#a32a2a');ellipse(0,-40,7,7,'#f2d36b');
+ ctx.restore();
+}
+function player(x,y,s,front=false,run=0){
+ ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+ // shadow
+ ellipse(0,5,32,8,'#0008');
+ // legs
+ line(-10,-48,-16+Math.sin(run)*9,0,'#273b68',13);line(10,-48,17-Math.sin(run)*9,0,'#273b68',13);
+ // torso
+ rect(-22,-105,44,58,'#245a91');rect(-17,-101,34,48,'#367ab2');
+ // arms
+ line(-20,-95,-34+Math.sin(run)*5,-54,'#d5a77f',10);line(20,-95,34-Math.sin(run)*5,-54,'#d5a77f',10);
+ // head
+ ellipse(0,-124,19,22,'#d6a47d');
+ // hair
+ ellipse(0,-139,20,10,'#342b29');
+ if(!front){rect(-13,-127,26,10,'#342b29')}
+ else {ellipse(-7,-126,2,3,'#222');ellipse(7,-126,2,3,'#222')}
+ ctx.restore();
+}
+function handView(t){
+ // vignette
+ let g=ctx.createRadialGradient(W/2,H*.65,20,W/2,H*.65,W*.75);g.addColorStop(.45,'#0000');g.addColorStop(1,'#000b');rect(0,0,W,H,g);
+ // first-person hands rising at bottom
+ ctx.save();ctx.translate(W/2,H);
+ ctx.rotate(-.08);ellipse(-W*.22,-H*.08,W*.11,H*.055,'#c89472');rect(-W*.30,-H*.10,W*.16,H*.10,'#c89472');
+ ctx.rotate(.16);ellipse(W*.22,-H*.08,W*.11,H*.055,'#c89472');rect(W*.14,-H*.10,W*.16,H*.10,'#c89472');ctx.restore();
+}
+function overhead(t){
+ // high angle: player full in foreground and DogDay in front
+ bg(t);dogday(W*.51,H*.48,Math.min(W,H)/650,true,t);
+ player(W*.50,H*.88,Math.min(W,H)/520,true,0);
+ // top vignette
+ rect(0,0,W,H,'#00000012');
+}
+function chase(t,angle){
+ bg(t);
+ let z=1+Math.min(t*.05,.25);
+ if(angle===0){ // side shot
+   dogday(W*.77,H*.60,Math.min(W,H)/520,false,t);
+   player(W*(.27+Math.min(t*.035,.12)),H*.84,Math.min(W,H)/520,false,t*8);
+ }else if(angle===1){ // high wide
+   dogday(W*.76,H*.57,Math.min(W,H)/620,false,t);
+   player(W*.35,H*.80,Math.min(W,H)/600,false,t*8);
+ }else{ // follow shot
+   dogday(W*.70,H*.62,Math.min(W,H)/680,false,t);
+   player(W*.50,H*.91,Math.min(W,H)/480,false,t*9);
+   // motion streaks
+   for(let i=0;i<7;i++)line(i*W/6,H*.4,i*W/6-30,H*.9,'#c9d5e022',2);
+ }
+}
+function draw(t){
+ ctx.clearRect(0,0,W,H);
+ if(t<4.2){
+   bg(t);dogday(W*.52,H*.65,Math.min(W,H)/570,true,t);handView(t);
+   caption.textContent='...أنت تنظر إلى دوجي داي';caption.style.opacity=1;
+ }else if(t<8.5){
+   overhead(t);caption.textContent='الكاميرا تبتعد وتكشف المكان';caption.style.opacity=1;
+ }else if(t<11.5){
+   // small toy silhouettes approach; non-graphic
+   bg(t);dogday(W*.52,H*.57,Math.min(W,H)/650,true,t);
+   for(let i=0;i<5;i++){let x=W*(.18+i*.16),y=H*(.76+Math.sin(t*2+i)*.015);ellipse(x,y,12,15,'#b7b0a5');ellipse(x-4,y-4,3,3,'#252525');ellipse(x+4,y-4,3,3,'#252525')}
+   player(W*.50,H*.94,Math.min(W,H)/650,true,0);
+   caption.textContent='تتحرك المخلوقات الصغيرة في الممر...';caption.style.opacity=1;
+ }else if(t<16){
+   let a=t<13?0:t<14.5?1:2;chase(t-11.5,a);
+   caption.textContent='دوجي داي يندفع نحوك!';caption.style.opacity=1;
+ }else if(t<18){
+   bg(t);player(W*.5,H*.9,Math.min(W,H)/460,false,t*10);
+   caption.textContent='';caption.style.opacity=0;
+   fade.style.opacity=String(Math.min(1,(t-16)/2));
+ }else{
+   fade.style.opacity='1';caption.style.opacity=0;
+   cancelAnimationFrame(raf);playing=false;
+   setTimeout(()=>{menu.style.display='flex';document.querySelector('#menu p').textContent='انتهى المشهد. اضغط PLAY لمشاهدته مرة أخرى.';},700);
+   return;
+ }
+ raf=requestAnimationFrame(()=>draw((performance.now()-start)/1000));
+}
+document.getElementById('play').addEventListener('click',()=>{
+ if(playing)return;playing=true;menu.style.display='none';fade.style.opacity='0';start=performance.now();draw(0);
+});
+</script>
+</body></html>
